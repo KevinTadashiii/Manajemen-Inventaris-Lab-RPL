@@ -66,7 +66,7 @@
                             <span class="ms-2">Hapus foto saat menyimpan</span>
                         </label>
                     @endif
-                    <input type="file" name="foto" id="foto" accept="image/jpeg,image/png,image/webp" class="block w-full text-sm text-slate-600">
+                    <input type="file" name="foto" id="foto" accept="image/jpeg,image/png,image/webp" class="block w-full text-sm text-slate-600 file:mr-3 file:px-4 file:py-2 file:bg-blue-600 file:text-white file:text-sm file:font-medium file:rounded-lg file:border-0 file:cursor-pointer hover:file:bg-blue-700">
                     <p class="mt-1 text-xs text-slate-500">Format JPG, PNG, atau WEBP. Maksimal 2 MB.</p>
                     @error('foto')
                         <p class="mt-1 text-sm text-rose-600">{{ $message }}</p>
