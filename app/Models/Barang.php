@@ -2,10 +2,13 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
 class Barang extends Model
 {
+    use HasFactory;
+
     protected $table = 'barangs';
 
     protected $fillable = [
@@ -13,6 +16,7 @@ class Barang extends Model
         'kode_barang',
         'nama_barang',
         'spesifikasi',
+        'foto',
         'stok',
         'kondisi',
         'status',
@@ -21,5 +25,10 @@ class Barang extends Model
     public function kategori()
     {
         return $this->belongsTo(Kategori::class);
+    }
+
+    public function peminjamans()
+    {
+        return $this->hasMany(Peminjaman::class);
     }
 }

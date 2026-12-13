@@ -5,34 +5,11 @@ namespace App\Http\Controllers;
 use App\Models\Barang;
 use App\Models\Kategori;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 
 class BarangController extends Controller
 {
-    public function dashboard()
-    {
-        $totalBarang = Barang::count();
-        $totalKategori = Kategori::count();
-        $stokRendah = Barang::where('stok', '<=', 3)->count();
-        $barangsByStatus = Barang::selectRaw('status, COUNT(*) as total')
-            ->groupBy('status')
-            ->pluck('total', 'status')
-            ->toArray();
-        $recentBarangs = Barang::with('kategori')
-            ->latest()
-            ->take(5)
-            ->get();
-
-        return view('dashboard', compact(
-            'totalBarang',
-            'totalKategori',
-            'stokRendah',
-            'barangsByStatus',
-            'recentBarangs'
-        ));
-    }
-
     public function index()
     {
         $barangs = Barang::with('kategori')->oldest()->paginate(10);
@@ -49,26 +26,16 @@ class BarangController extends Controller
 
     public function store(Request $request)
     {
-        $validator = Validator::make($request->all(), [
-            'kategori_id' => 'required|exists:kategoris,id',
-            'kode_barang' => 'required|string|max:20|unique:barangs,kode_barang',
-            'nama_barang' => 'required|string|min:3|max:150',
-            'spesifikasi' => 'nullable|string',
-            'stok' => 'required|integer|min:0',
-            'kondisi' => 'required|in:Baik,Rusak Ringan,Rusak Berat',
-            'status' => 'required|in:Tersedia,Dipinjam,Maintenance',
-        ]);
+        $data = $request->validate($this->rules());
 
-        if ($validator->fails()) {
-            return redirect()->route('barang.create')
-                ->withInput()
-                ->withErrors($validator);
+        if ($request->hasFile('foto')) {
+            $data['foto'] = $request->file('foto')->store('barangs', 'public');
         }
 
-        Barang::create($request->all());
+        Barang::create($data);
 
         return redirect()->route('barang.index')
-            ->with('success', 'Barang "'.$request->input('kode_barang').'" successfully saved.');
+            ->with('success', 'Barang "'.$data['kode_barang'].'" berhasil disimpan.');
     }
 
     public function edit(Barang $barang)
@@ -80,23 +47,21 @@ class BarangController extends Controller
 
     public function update(Request $request, Barang $barang)
     {
-        $validator = Validator::make($request->all(), [
-            'kategori_id' => 'required|exists:kategoris,id',
-            'kode_barang' => ['required', 'string', 'max:20', Rule::unique('barangs', 'kode_barang')->ignore($barang->id)],
-            'nama_barang' => 'required|string|min:3|max:150',
-            'spesifikasi' => 'nullable|string',
-            'stok' => 'required|integer|min:0',
-            'kondisi' => 'required|in:Baik,Rusak Ringan,Rusak Berat',
-            'status' => 'required|in:Tersedia,Dipinjam,Maintenance',
-        ]);
+        $data = $request->validate($this->rules($barang));
 
-        if ($validator->fails()) {
-            return redirect()->route('barang.edit', $barang)
-                ->withInput()
-                ->withErrors($validator);
+        if ($request->hasFile('foto')) {
+            if ($barang->foto) {
+                Storage::disk('public')->delete($barang->foto);
+            }
+            $data['foto'] = $request->file('foto')->store('barangs', 'public');
+        } elseif ($request->boolean('hapus_foto')) {
+            if ($barang->foto) {
+                Storage::disk('public')->delete($barang->foto);
+            }
+            $data['foto'] = null;
         }
 
-        $barang->update($request->all());
+        $barang->update($data);
 
         return redirect()->route('barang.index')
             ->with('success', 'Barang "'.$barang->kode_barang.'" berhasil diperbarui.');
@@ -105,9 +70,31 @@ class BarangController extends Controller
     public function destroy(Barang $barang)
     {
         $kodeBarang = $barang->kode_barang;
+
+        if ($barang->foto) {
+            Storage::disk('public')->delete($barang->foto);
+        }
+
         $barang->delete();
 
         return redirect()->route('barang.index')
             ->with('success', 'Barang "'.$kodeBarang.'" berhasil dihapus.');
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function rules(?Barang $barang = null): array
+    {
+        return [
+            'kategori_id' => 'required|exists:kategoris,id',
+            'kode_barang' => ['required', 'string', 'max:20', Rule::unique('barangs', 'kode_barang')->ignore($barang?->id)],
+            'nama_barang' => 'required|string|min:3|max:150',
+            'spesifikasi' => 'nullable|string',
+            'foto' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:2048',
+            'stok' => 'required|integer|min:0',
+            'kondisi' => 'required|in:Baik,Rusak Ringan,Rusak Berat',
+            'status' => 'required|in:Tersedia,Dipinjam,Maintenance',
+        ];
     }
 }
